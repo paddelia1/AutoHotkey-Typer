@@ -1,31 +1,30 @@
-# AutoHotkey-Typer
-Build a secure AutoHotkey 2.0 typer for strings, passwords and more 
+# AutoHotkey-Typer - free text expander for Windows
 
-**Version 1.6** - download **AHK-Typer.exe** from the
-[latest release](https://github.com/paddelia1/AutoHotkey-Typer/releases/latest)
+**Type a short abbreviation or press a hotkey, and your text appears: email
+addresses, signatures, SQL snippets, URLs, even encrypted passwords.**
 
-AutoHotkey-Typer types text you use often - email addresses, signatures,
-SQL snippets, URLs, passwords - when you press a key combination or type a
-short abbreviation. It is written in AutoHotkey v2 and ships as a single
-`.exe`: no installer, no AutoHotkey needed for text and secret snippets, and
-no libraries. Action snippets require an installed AutoHotkey v2 runtime.
+Free and open source. One portable `.exe`: no installer, no account, no
+libraries. AutoHotkey is not needed for text and secret snippets; optional
+action snippets require an installed AutoHotkey v2 runtime.
 
-## Download and verify
+**Version 1.6** - [**Download AHK-Typer.exe**](https://github.com/paddelia1/AutoHotkey-Typer/releases/latest)
+| [Quick start](#quick-start) | [Examples](docs/examples.md) | [Security](docs/setup-and-security.md)
 
-1. Open the [latest release](https://github.com/paddelia1/AutoHotkey-Typer/releases/latest) and download **AHK-Typer.exe**.
-2. Check the file: the release notes list its **SHA-256** (also attached as
-   `AHK-Typer.exe.sha256`). In PowerShell, in the download folder:
+<!-- SCREENSHOT: save a GIF as docs/images/demo.gif, then replace this comment with:
+![Typing ;em in AutoHotkey-Typer expands to a full email address](docs/images/demo.gif)
+-->
 
-   ```powershell
-   (Get-FileHash .\AHK-Typer.exe -Algorithm SHA256).Hash
-   ```
+| You do this | It types |
+|---|---|
+| Type `;em` | Your email address |
+| Press Ctrl + Alt + Shift + S | Your signature |
+| Press one hotkey in your VPN client | Username, Tab, password, Enter |
 
-   The result must match the release notes (upper or lower case does not
-   matter). All versions and their hashes: [Releases](https://github.com/paddelia1/AutoHotkey-Typer/releases).
-3. Run it. Windows may show *"Windows protected your PC"* because the file
-   is not code-signed: choose **More info > Run anyway**.
+Passwords are encrypted with Windows DPAPI and decrypted only at the moment
+they are typed. Text and secret snippets never use the clipboard.
 
-The red **T** icon appears in the system tray.
+Written in AutoHotkey v2. I use it, and the scripts it grew from, 20 to 30
+times a day.
 
 ## Features
 
@@ -63,6 +62,23 @@ The red **T** icon appears in the system tray.
   Exit. Red tray icon, grey while suspended
 - Snippet file stored in `%AppData%\AutoHotkey-Typer`, outside OneDrive and
   git folders, with a warning if it ends up in a synced folder
+
+## Download and verify
+
+1. Open the [latest release](https://github.com/paddelia1/AutoHotkey-Typer/releases/latest) and download **AHK-Typer.exe**.
+2. Check the file: the release notes list its **SHA-256** (also attached as
+   `AHK-Typer.exe.sha256`). In PowerShell, in the download folder:
+
+   ```powershell
+   (Get-FileHash .\AHK-Typer.exe -Algorithm SHA256).Hash
+   ```
+
+   The result must match the release notes (upper or lower case does not
+   matter). All versions and their hashes: [Releases](https://github.com/paddelia1/AutoHotkey-Typer/releases).
+3. Run it. Windows may show *"Windows protected your PC"* because the file
+   is not code-signed: choose **More info > Run anyway**.
+
+The red **T** icon appears in the system tray.
 
 ## Quick start
 
