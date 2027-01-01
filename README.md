@@ -185,6 +185,24 @@ Requires AutoHotkey v2 with its Ahk2Exe compiler. From the repo folder:
 It writes `dist\AHK-Typer.exe`, `dist\AHK-Typer.exe.sha256` and
 `dist\release-notes.md`, and prints the command to publish the release.
 
+## How it's made
+
+AutoHotkey-Typer is my own design, built with AI as an assistant.
+
+- **What I did:** I started over from AutoHotkey scripts I had used for four or
+  five years, with three goals: make it safe, make it easy to use without
+  reading code, and make it something I would be proud to share. I own the
+  design, the flow and the logic.
+- **What AI did:** Claude is my main tool: several of its models, Claude Code,
+  and the Claude app set up with my own preferences and skills. AI wrote the
+  bulk of the code under my direction. I also use Copilot in VS Code, switching
+  models to suit the task. Gemini, ChatGPT, Kiro and Perplexity have a smaller
+  role, for research and cross-checks.
+- **How it was checked:** I review the code for correctness and have AI change
+  it when I want a different pattern or approach. I use the app, and the
+  scripts it grew from, 20 to 30 times a day. The [changelog](CHANGELOG.md)
+  lists the bugs found and fixed along the way.
+
 ## Documentation
 
 - [Examples](docs/examples.md) - ready-made recipes to learn the tool fast
