@@ -10,13 +10,14 @@ file lives, how secrets are encrypted, and how to keep the real file safe.
 | Requirement | Needed? | Notes |
 |---|---|---|
 | Windows 10 or 11 | Yes | Encryption uses Windows DPAPI, built into every supported Windows version |
-| [AutoHotkey v2.0](https://www.autohotkey.com/v2/) or later | Only to run the `.ahk` source | **Not needed for AHK-Typer.exe** from the Releases page. The script refuses to start on v1 |
+| [AutoHotkey v2.0](https://www.autohotkey.com/v2/) or later | To run the `.ahk` source or Action snippets | **Not needed for text and secret snippets in AHK-Typer.exe** from the Releases page. The script refuses to start on v1 |
 | Administrator rights | No | Installs and runs as a normal user |
 | Ahk2Exe (AutoHotkey compiler) | Optional | Only to build your own `.exe`. Offered by the AutoHotkey v2 installer / Dash |
 | VS Code + *AutoHotkey v2 Language Support* (thqby) | Optional | For editing the source with syntax checking |
 | Git | Optional | Only to clone or contribute |
 
-Nothing else is installed: no libraries, no runtime, no network access.
+Text and secret snippets need no extra runtime. Action snippets use a
+separately installed AutoHotkey v2 runtime when one is detected.
 
 ### Elevated (admin) windows
 
@@ -165,27 +166,41 @@ snippet...**). Everything is on one page:
 | Section | What to do |
 |---|---|
 | Name | Type a new name, or pick an existing snippet from the list to edit it |
-| Type | **Plain text** for everyday text, **Secret (encrypted)** for passwords and keys |
+| Type | **Plain text** for everyday text, **Action** to run AutoHotkey v2 code (only enabled when detected), or **Secret (encrypted)** for passwords and keys |
 | Trigger | Tick Ctrl / Alt / Shift / Win and choose a key. The AHK notation and a colored verdict (green / orange / red) update as you go. You can also type the notation directly. Optionally add a hotstring |
 | Windows | Add one or more windows. **Pick...** hides the dialog; click the target window and its title and program are filled in. Shorten the title if part of it changes (document names, file names), then click **Add** |
 | Text (plain) | Type the text as it should appear. Enter starts a new line |
+| Action | Paste the AutoHotkey v2 code body to run. The trigger is set in the Trigger section; do not include a hotkey declaration such as `^+c::` |
 | Secret | Type the value twice, or click **Generate...**. **Show** reveals it. When editing, leave both empty to keep the current secret |
 
 **Save** writes the file (encrypting secrets) and reloads. **Delete** removes
 the snippet you are editing.
 
-Switching an existing snippet between the two types:
+Switching an existing snippet between types:
 
 - **Plain text -> Secret**: a one-line text is carried into the secret
   fields; Save encrypts it and removes the plain `Text=` line.
-- **Secret -> Plain text**: you are asked to confirm, because the value will
-  then be stored unencrypted. Type the text again; the secret is removed.
+- **Plain text -> Action**: the text stays in the box; edit it into an
+  AutoHotkey v2 code body before saving.
+- **Action -> Plain text**: the code stays in the box and will be typed
+  literally when the trigger fires.
+- **Action -> Secret**: enter the secret value; Save removes `Action=`.
+- **Secret -> Plain text or Action**: you are asked to confirm because the
+  secret will be removed. Enter the text or action code; the secret is not
+  copied into the editor.
 
 **Snippet file > Edit snippet file** in the tray menu still opens the
 file in Notepad, for bulk changes.
 
-Only the encrypted form is written to the file. You never type `Secret=` by
-hand; if you do, the entry is refused at startup because it is not encrypted.
+Action code is stored as plain text in `Action=` and is launched as a
+separate AutoHotkey v2 script. It runs with the same permissions as your
+Windows account, so only save code you trust. Actions can access the clipboard,
+files, and network. AHK-Typer only enables the Action type when it detects an
+AutoHotkey v2 runtime.
+
+Only the encrypted form of a secret is written to the file. You never type
+`Secret=` by hand; if you do, the entry is refused at startup because it is
+not encrypted.
 
 ### Login sequences (username + password)
 

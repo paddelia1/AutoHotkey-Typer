@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add Action snippets that run an AutoHotkey v2 code body from an existing
+  hotkey or hotstring trigger when a v2 runtime is detected
+- Actions run as a separate script and are stored as plain text; docs explain
+  the runtime requirement and security implications
+
 ## 1.6 - 2026-10-25
 
 - **Optional secret lock** (`src/lib/PinLock.ahk`), tray > **Secret lock...**

@@ -60,6 +60,7 @@ Persistent()                ; stay running even if no snippet could be bound
 ; ---------------------------------------------------------------------
 global ConfigFile := ResolveConfigFile()
 SplitPath(ConfigFile, , &DataDir)
+global ActionRuntime := FindAutoHotkeyV2()
 
 ; First run: the snippet file is created from the shipped template
 ; (examples\snippets.sample.ini, embedded in the .exe) - a note on top plus

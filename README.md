@@ -7,7 +7,8 @@ Build a secure AutoHotkey 2.0 typer for strings, passwords and more
 AutoHotkey-Typer types text you use often - email addresses, signatures,
 SQL snippets, URLs, passwords - when you press a key combination or type a
 short abbreviation. It is written in AutoHotkey v2 and ships as a single
-`.exe`: no installer, no AutoHotkey needed, no libraries, no network access.
+`.exe`: no installer, no AutoHotkey needed for text and secret snippets, and
+no libraries. Action snippets require an installed AutoHotkey v2 runtime.
 
 ## Download and verify
 
@@ -30,6 +31,8 @@ The red **T** icon appears in the system tray.
 
 - Snippets triggered by a **hotkey** (for example Ctrl + Alt + Shift + S)
   or a **hotstring** (type `;em` and it becomes your email address)
+- **Actions**: run AutoHotkey v2 code from the same trigger editor when an
+  AutoHotkey v2 runtime is detected
 - **Encrypted secrets** with Windows DPAPI - only your Windows account on
   your PC can decrypt them. Added from the tray menu, never typed into the
   file by hand
@@ -39,7 +42,7 @@ The red **T** icon appears in the system tray.
   Windows, never for plain snippets
 - **Login sequences**: one hotkey types username, Tab, password and Enter -
   for VPN clients, web logins, database tools
-- One-page **Add / edit snippet** window for plain text and secrets: hotkey
+- One-page **Add / edit snippet** window for plain text, actions, and secrets: hotkey
   builder with Ctrl / Alt / Shift / Win checkboxes, live notation and
   conflict verdict, window picker, Delete. No need to edit the file by hand
 - **Password generator** built into the secret window: passwords (8 - 64
@@ -52,8 +55,8 @@ The red **T** icon appears in the system tray.
   reported
 - **Works on the first start**: your snippet file is created with example
   snippets to try right away; remove them in one click when you are ready
-- Text is typed exactly as written (no AutoHotkey escaping), and the
-  clipboard is never used
+- Plain text is typed exactly as written (no AutoHotkey escaping); actions
+  run separately and may use the clipboard or network as their code specifies
 - Duplicate and invalid triggers are reported at startup, not silently ignored
 - Tray menu: Add / edit snippet (also on double-click), Snippet file
   (edit, open folder, remove example snippets), Reload, Suspend, About,
@@ -69,7 +72,8 @@ The red **T** icon appears in the system tray.
    snippets**. Type `;addr` anywhere, or `;hi` in Notepad, or press
    **Ctrl + Alt + Shift + S**. All examples: [docs/examples.md](docs/examples.md).
 3. Add your own: double-click the tray icon to open **Add / edit snippet**,
-   choose **Plain text** or **Secret (encrypted)**, set a trigger, **Save**.
+   choose **Plain text**, **Action** (if AutoHotkey v2 is detected), or
+   **Secret (encrypted)**, set a trigger, **Save**.
 4. When you no longer need the examples (named `Ex - ...`): right-click the
    tray icon > **Snippet file > Remove example snippets**. Your own
    snippets are not touched.
@@ -91,6 +95,10 @@ Text=you@example.com
 Hotkey=^!+s
 Text=Best regards,\nYour Name
 
+[Google selected text]
+Hotkey=^!+g
+Action=A_Clipboard := ""\nSend("^c")\nClipWait(1)\nif A_Clipboard\n    Run("https://www.google.com/search?q=" . A_Clipboard)
+
 [SQL template]
 Hotkey=^!+q
 Text=SELECT TOP (100)\n     t.Column1\n    ,t.Column2\nFROM dbo.TableName AS t;
@@ -109,6 +117,7 @@ Submit=1
 | `Hotkey`    | Key combination in AutoHotkey notation - see [docs/hotkey-notation.md](docs/hotkey-notation.md) |
 | `Hotstring` | Abbreviation replaced as you type                              |
 | `Text`      | What gets typed. `\n` = Enter, `\t` = Tab, `\\` = backslash    |
+| `Action`    | AutoHotkey v2 code to run when the trigger fires                |
 | `Secret`    | Encrypted value (`dpapi1:...`), created with **Add / edit snippet** in the tray menu |
 | `Window`    | Optional. Part of a window title, or `ahk_exe program.exe`. Several windows: separate with `\|`. Recommended for secrets |
 | `Username`  | Secrets only: typed first, then Tab, then the secret (login sequence) |
@@ -118,8 +127,9 @@ Submit=1
 | `AllowRisky`| `1` silences the checker's warning for this hotkey             |
 | `Enabled`   | `1` or `0` (default `1`)                                       |
 
-Each snippet needs a `Hotkey`, a `Hotstring`, or both, and a `Text` or a
-`Secret`.
+Each snippet needs a `Hotkey`, a `Hotstring`, or both, and exactly one of
+`Text`, `Action`, or `Secret`. Actions run as a separate AutoHotkey v2 script;
+AHK-Typer only offers the Action type when it detects an AutoHotkey v2 runtime.
 
 **Where it lives:** `%AppData%\AutoHotkey-Typer\snippets.ini` - one file,
 yours. **Portable mode:** put a `snippets.ini` next to the `.exe` (or
@@ -128,6 +138,9 @@ script) and it is used instead.
 > **Security:** `Text=` values are plain text - use the **Secret** type in **Add / edit snippet** for
 > passwords and keys. Prerequisites, safe storage and how the encryption works
 > are in [docs/setup-and-security.md](docs/setup-and-security.md).
+> Action code is also stored as plain text and runs with your Windows account's
+> permissions. Only run code you trust; actions may access the clipboard,
+> files, or network.
 
 ## Hotkey symbols at a glance
 
@@ -192,6 +205,19 @@ It writes `dist\AHK-Typer.exe`, `dist\AHK-Typer.exe.sha256` and
   file lives, where snippets cannot type, encryption, safe-storage checklist
 - [Reading and writing hotkeys](docs/hotkey-notation.md) - `^ ! + #`, keys to
   avoid, the AltGr trap
+
+## Feedback and questions
+
+Ideas, questions and bug reports are very welcome:
+
+| You want to... | Go to |
+|---|---|
+| Ask a question, suggest an idea, or share your snippet setup | [GitHub Discussions](https://github.com/paddelia1/AutoHotkey-Typer/discussions) |
+| Report a bug or request a specific feature | [GitHub Issues](https://github.com/paddelia1/AutoHotkey-Typer/issues) - the templates ask for what is needed |
+| Leave feedback without a GitHub account | Comment on the [LinkedIn post](LINKEDIN-POST-URL) |
+
+When reporting a bug, include the AHK-Typer version (tray icon > About) and your
+Windows version. Never paste a real password or a `Secret=` line.
 
 ## License
 

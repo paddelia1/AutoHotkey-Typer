@@ -8,7 +8,8 @@ Preferred Location: src\lib\
 Version           : 1.6
 Purpose           : Binds snippets to hotkeys / hotstrings and types them.
                     Secrets stay encrypted in memory and are decrypted only
-                    at the moment they are typed.
+                    at the moment they are typed. Actions run as a separate
+                    AutoHotkey v2 script.
                     1.0.3 : Window= accepts several rules separated by |
                     1.6   : secrets ask for the PIN first when the optional
                             secret lock is on and the user was away
@@ -28,9 +29,12 @@ RegisterSnippets(snippets) {
     seen.CaseSense := false
 
     for s in snippets {
-        action := (s.IsSecret
-            ? TypeSecret.Bind(s.Secret, s.Name, s.Login)
-            : TypeSnippet.Bind(s.Text))
+        if s.IsSecret
+            action := TypeSecret.Bind(s.Secret, s.Name, s.Login)
+        else if s.IsAction
+            action := RunAction.Bind(s.Action, s.Name)
+        else
+            action := TypeSnippet.Bind(s.Text)
         SetWindowContext(s.Window)
 
         if (s.Hotkey != "") {
@@ -81,6 +85,76 @@ RegisterSnippets(snippets) {
 ; Types the text literally - no AutoHotkey escaping, never uses the clipboard
 TypeSnippet(text, *) {
     SendText(text)
+}
+
+; Runs the user-provided action body in a temporary AHK v2 script.
+RunAction(action, name, *) {
+    WaitForModifiers()
+    runtime := FindAutoHotkeyV2()
+    if (runtime = "") {
+        TrayTip("Could not run [" name "]: AutoHotkey v2 was not found."
+            , APP_NAME, "Iconx")
+        return
+    }
+
+    scriptFile := A_Temp "\AHK-Typer-Action-" A_TickCount "-"
+        . Random(100000, 999999) ".ahk"
+    script := "#Requires AutoHotkey v2.0`n"
+        . "try FileDelete(A_ScriptFullPath)`n" action
+    try {
+        FileAppend(script, scriptFile, "UTF-8")
+        Run('"' runtime '" "' scriptFile '"')
+    } catch as err {
+        try FileDelete(scriptFile)
+        TrayTip("Could not start action [" name "]: " err.Message
+            , APP_NAME, "Iconx")
+    }
+}
+
+; Prefer the current interpreter in source mode. For the compiled app, locate
+; an installed v2 interpreter through the file association or standard paths.
+FindAutoHotkeyV2() {
+    if (!A_IsCompiled && VerCompare(A_AhkVersion, "2.0") >= 0
+            && FileExist(A_AhkPath))
+        return A_AhkPath
+
+    for key in ["HKEY_CURRENT_USER\Software\Classes\AutoHotkeyScript\Shell\Open\Command"
+              , "HKEY_LOCAL_MACHINE\Software\Classes\AutoHotkeyScript\Shell\Open\Command"
+              , "HKEY_CLASSES_ROOT\AutoHotkeyScript\Shell\Open\Command"] {
+        try command := RegRead(key)
+        catch
+            continue
+        matched := RegExMatch(command, '^\s*"([^"]+\.exe)"', &match)
+        if !matched
+            matched := RegExMatch(command, '^\s*(.+?\.exe)(?:\s|$)', &match)
+        if matched {
+            path := match[1]
+            if IsAutoHotkeyV2(path)
+                return path
+        }
+    }
+
+    paths := []
+    pf86 := EnvGet("ProgramFiles(x86)")
+    for root in [A_ProgramFiles, pf86] {
+        if (root = "")
+            continue
+        for exe in ["AutoHotkey64.exe", "AutoHotkey.exe", "AutoHotkey32.exe"]
+            paths.Push(root "\AutoHotkey\v2\" exe)
+    }
+    for path in paths
+        if IsAutoHotkeyV2(path)
+            return path
+    return ""
+}
+
+IsAutoHotkeyV2(path) {
+    if !FileExist(path)
+        return false
+    try version := FileGetVersion(path)
+    catch
+        return false
+    return VerCompare(version, "2.0") >= 0
 }
 
 ; Decrypts just in time, types, then drops the plain text right away.

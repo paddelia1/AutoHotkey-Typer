@@ -5,8 +5,11 @@ Version: 1.5.1
 ## 1. Try the examples
 
 On the first start AHK-Typer creates your snippet file **with these
-example snippets** in it, so everything below works right away. They are
-named `Ex - ...` and contain no real data.
+example snippets** in it. They are named `Ex - ...` and contain no real
+data. The Google search action is disabled until you choose to enable it.
+
+The **Action** type is available when AHK-Typer detects an AutoHotkey v2
+runtime. Existing snippet files are not updated with new examples.
 
 | Type this / press this | Where | You get |
 |---|---|---|
@@ -25,6 +28,7 @@ named `Ex - ...` and contain no real data.
 | `;row` | anywhere | `Name`, `Email`, `Phone` separated by Tabs (try it in Excel) |
 | `;tmpd` | anywhere | `C:\Temp\` |
 | `;off` | - | nothing: this example is switched off (`Enabled=0`) |
+| **Ctrl + Shift + C** | with text selected, after enabling the action | search Google for the selection |
 
 Things to notice:
 
@@ -89,6 +93,37 @@ Add one window rule per program; the snippet works in any of them.
 ```ini
 Window=ahk_exe notepad.exe | ahk_exe notepad++.exe
 ```
+
+### Search the selected text with an action
+
+The first-run snippet file includes this example as
+`Ex - Google search highlighted text`, disabled by default so it does not
+require AutoHotkey v2 or take over a shortcut unless you enable it. Install
+AutoHotkey v2, then choose **Snippet file > Edit snippet file** from the tray,
+change its `Enabled=0` to `Enabled=1`, save, and choose **Reload**. Select
+text and press **Ctrl + Shift + C**. This shortcut can conflict with some
+applications; change `Hotkey=` if needed.
+
+To add it yourself, choose **Action** and paste the following code into the
+text box. AHK-Typer owns the trigger, so do not include `^+c::` or its braces.
+
+| Field | Value |
+|---|---|
+| Type | Action |
+| Hotkey | Ctrl + Shift + C |
+| Action | The code below |
+
+```ahk
+A_Clipboard := ""  ; Clear clipboard to avoid stale data
+Send("^c")
+ClipWait(1)        ; Wait up to 1s for the clipboard to contain data
+if A_Clipboard
+    Run("http://www.google.com/search?q=" . A_Clipboard)
+```
+
+Actions run as a separate AutoHotkey v2 script with your Windows account's
+permissions. Only use code you trust. This example clears the clipboard and
+sends the selected text to Google.
 
 ### A password, typed safely
 

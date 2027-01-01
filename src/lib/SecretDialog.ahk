@@ -9,7 +9,7 @@ Version           : 1.6
 Purpose           : One-page dialog to add, edit or delete a snippet -
                     plain text or encrypted secret (1.2):
                       - name (pick an existing snippet to edit it)
-                      - type: Plain text or Secret
+                      - type: Plain text, Action, or Secret
                       - hotkey builder (Ctrl / Alt / Shift / Win + key) with
                         live AHK notation and conflict verdict
                       - hotstring
@@ -27,7 +27,8 @@ global SecretDlg := ""
 ShowSnippetDialog(*) => ShowSecretDialog()
 
 ShowSecretDialog(*) {
-    global SecretDlg
+    global SecretDlg, ActionRuntime
+    ActionRuntime := FindAutoHotkeyV2()
     if IsObject(SecretDlg) {
         SecretDlg.Show()
         return
@@ -36,6 +37,7 @@ ShowSecretDialog(*) {
 }
 
 BuildSecretDialog() {
+    global ActionRuntime
     W       := 470                      ; content width
     LBL     := 92                       ; label column width
     FLD     := W - LBL - 8              ; field width after a label
@@ -43,7 +45,7 @@ BuildSecretDialog() {
     ; properties instead of assigning to outer variables
     ; st.editing = name of the snippet being edited, st.editingSecret = it
     ; is a secret in the file
-    st := {editing: "", editingSecret: false, syncing: false}
+    st := {editing: "", editingSecret: false, editingAction: false, syncing: false}
 
     d := Gui("+AlwaysOnTop -MinimizeBox", APP_NAME " - Add / edit snippet")
     d.SetFont("s10", "Segoe UI")
@@ -56,7 +58,12 @@ BuildSecretDialog() {
         , "Pick an existing snippet to edit it, or type a new name.")
     d.Add("Text", "xm y+10 w" LBL, "Type")
     rbPlain  := d.Add("Radio", "x+8 yp Checked", "Plain text")
-    rbSecret := d.Add("Radio", "x+24 yp", "Secret (encrypted)")
+    rbSecret := d.Add("Radio", "x+16 yp", "Secret (encrypted)")
+    rbAction := d.Add("Radio", "x+16 yp", "Action")
+    rbAction.Enabled := (ActionRuntime != "")
+    if (ActionRuntime = "")
+        d.Add("Text", "xm+" (LBL + 8) " y+3 w" FLD " cGray"
+            , "Install AutoHotkey v2 to enable Action snippets.")
 
     ; ================= Trigger =================
     d.Add("Text", "xm y+12 w" W " h1 0x10")
@@ -85,7 +92,7 @@ BuildSecretDialog() {
     ; ================= Windows =================
     d.Add("Text", "xm y+14 w" W " h1 0x10")
     d.SetFont("s10 Bold")
-    d.Add("Text", "xm y+8", "Only type in these windows")
+    d.Add("Text", "xm y+8", "Only activate in these windows")
     d.SetFont("s10 Norm")
     d.Add("Text", "x+8 yp cGray", "(recommended for secrets)")
 
@@ -98,10 +105,10 @@ BuildSecretDialog() {
     ; ("y+" is relative to the last control added)
     lbWin.GetPos(, &lbY, , &lbH)
     d.Add("Text", "xm y" (lbY + lbH + 4) " w" W " cGray"
-        , "Part of a window title and/or ahk_exe program.exe. The snippet works "
+        , "Part of a window title and/or ahk_exe program.exe. The trigger works "
         . "in any window listed. Pick... captures the window you click next.")
 
-    ; ============ Value: Secret or Plain text, in the same place ============
+    ; ============ Value: Secret or text/action, in the same place ============
     sepV := d.Add("Text", "xm y+12 w" W " h1 0x10")
     sepV.GetPos(, &vY)
 
@@ -136,11 +143,11 @@ BuildSecretDialog() {
     txLogin.GetPos(, &sY, , &sH)
 
     plainCtrls := []
-    plainCtrls.Push(d.Add("Text", "xm y" (vY + 10) " w" LBL, "Text"))
+    lbText := d.Add("Text", "xm y" (vY + 10) " w" LBL, "Text")
     edText := d.Add("Edit", "x+8 yp-3 w" FLD " r9 Multi WantReturn")
     txText := d.Add("Text", "xm+" (LBL + 8) " y+4 w" FLD " cGray"
         , "Typed exactly as written. Enter starts a new line.")
-    plainCtrls.Push(edText, txText)
+    plainCtrls.Push(lbText, edText, txText)
     txText.GetPos(, &pY, , &pH)
 
     ; ================= Buttons =================
@@ -151,7 +158,7 @@ BuildSecretDialog() {
 
     ; ================= Events =================
     cbName.OnEvent("Change", NameChanged)
-    for c in [rbPlain, rbSecret]
+    for c in [rbPlain, rbSecret, rbAction]
         c.OnEvent("Click", (*) => TypeChanged())
     for c in [ckUseHk, ckUseHs]
         c.OnEvent("Click", (*) => UpdateMode())
@@ -191,6 +198,7 @@ BuildSecretDialog() {
         } else if (st.editing != "") {
             st.editing := ""            ; typed away from an existing name:
             st.editingSecret := false   ; keep the fields, treat as new
+            st.editingAction := false
             btDelete.Enabled := false
             UpdatePwState()
         }
@@ -216,10 +224,14 @@ BuildSecretDialog() {
 
         edPw1.Value := "", edPw2.Value := ""
         isSecret := IsSecretSection(name)
+        isAction := (IniRead(ConfigFile, name, "Action", "") != "")
         st.editingSecret := isSecret
+        st.editingAction := isAction
         rbSecret.Value := isSecret
-        rbPlain.Value  := !isSecret
-        edText.Value   := isSecret ? "" : TextForEdit(IniRead(ConfigFile, name, "Text", ""))
+        rbAction.Value := isAction
+        rbPlain.Value  := !isSecret && !isAction
+        edText.Value   := (isSecret) ? ""
+            : TextForEdit(IniRead(ConfigFile, name, isAction ? "Action" : "Text", ""))
         ; login sequence
         edUser.Value := isSecret ? Trim(IniRead(ConfigFile, name, "Username", "")) : ""
         ddSep.Choose((Trim(IniRead(ConfigFile, name, "Separator", "Tab")) = "Enter") ? 2 : 1)
@@ -231,10 +243,10 @@ BuildSecretDialog() {
         ShowTypePanel()
     }
 
-    ; Plain text <-> Secret
+    ; Switching type can carry a one-line plain value into a secret.
     TypeChanged() {
         ; Plain -> Secret: carry a one-line text over into the secret fields
-        if (rbSecret.Value && edPw1.Value = "" && edPw2.Value = ""
+        if (rbSecret.Value && !st.editingAction && edPw1.Value = "" && edPw2.Value = ""
                 && edText.Value != "" && !InStr(edText.Value, "`n"))
             edPw1.Value := edText.Value, edPw2.Value := edText.Value
         ShowTypePanel()
@@ -249,10 +261,17 @@ BuildSecretDialog() {
 
     ShowTypePanel() {
         sec := rbSecret.Value
+        isAction := rbAction.Value
         for c in secretCtrls
             c.Visible := sec
         for c in plainCtrls
             c.Visible := !sec
+        lbText.Text := isAction ? "Action" : "Text"
+        txText.Text := isAction
+            ? (ActionRuntime != ""
+                ? "AutoHotkey v2 code to run when the trigger fires. Paste the code body only."
+                : "AutoHotkey v2 was not detected. This saved action will not run.")
+            : "Typed exactly as written. Enter starts a new line."
         UpdatePwState()
     }
 
@@ -495,6 +514,30 @@ BuildSecretDialog() {
             dup := FindTriggerUser("Hotstring", hs, winStr, st.editing)
             if (dup != "")
                 return Fail("Hotstring " hs " is already used by [" dup "] for the same windows.")
+        }
+
+        ; --- Action ---
+        if rbAction.Value {
+            if (FindAutoHotkeyV2() = "")
+                return Fail("Action snippets require AutoHotkey v2, which was not detected.")
+            text := edText.Value
+            if (Trim(text, " `t`r`n") = "")
+                return Fail("Please type the AutoHotkey code to run.")
+            if (st.editing != "" && st.editingSecret
+                    && MsgBox("[" st.editing "] is a secret. Saving it as an action "
+                    . "stores the action code as plain text and removes the secret."
+                    . "`n`nContinue?", APP_NAME, "YesNo Icon! Default2 " own) != "Yes")
+                return
+            try {
+                SaveActionSnippet(ConfigFile, name, hk, hs, winStr, EscapeText(text))
+                if (st.editing != "" && st.editing != name)
+                    IniDelete(ConfigFile, st.editing)
+            } catch as err {
+                return Fail("Could not save: " err.Message)
+            }
+            CloseDialog()
+            Reload()
+            return
         }
 
         ; --- Plain text ---

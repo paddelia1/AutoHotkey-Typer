@@ -55,13 +55,14 @@ ExampleSnippetNames() {
 
 ; ---------------------------------------------------------------------
 ;  Read every [section] as one snippet
-;  Returns { Snippets: [ {Name, Hotkey, Hotstring, Text, IsSecret, Secret,
-;                         Window, AllowRisky} ],
+;  Returns { Snippets: [ {Name, Hotkey, Hotstring, Text, IsAction, Action,
+;                         IsSecret, Secret, Window, AllowRisky} ],
 ;            Errors: [], Warnings: [] }
-;  A plain snippet has Text=. A secret has Secret=dpapi1:... instead and
-;  is only decrypted at the moment it is typed.
+;  A plain snippet has Text=, an action has Action=, and a secret has
+;  Secret=dpapi1:... and is only decrypted at the moment it is typed.
 ; ---------------------------------------------------------------------
 LoadSnippets(file) {
+    global ActionRuntime
     snippets := []
     errors   := []
     warnings := []
@@ -93,6 +94,7 @@ LoadSnippets(file) {
         hk   := Trim(IniRead(file, name, "Hotkey", ""))
         hs   := Trim(IniRead(file, name, "Hotstring", ""))
         text := IniRead(file, name, "Text", "")
+        action := IniRead(file, name, "Action", "")
         win  := Trim(IniRead(file, name, "Window", ""))
         secret := Trim(IniRead(file, name, "Secret", ""))
         risky  := (Trim(IniRead(file, name, "AllowRisky", "0")) = "1")
@@ -108,12 +110,19 @@ LoadSnippets(file) {
             errors.Push("[" name "] has no Hotkey or Hotstring - skipped")
             continue
         }
-        if (text != "" && secret != "") {
-            errors.Push("[" name "] has both Text and Secret - use only one - skipped")
+        valueCount := (text != "") + (secret != "") + (Trim(action, " `t`r`n") != "")
+        if (valueCount > 1) {
+            errors.Push("[" name "] has more than one of Text, Action, or Secret - "
+                . "use only one - skipped")
             continue
         }
-        if (text = "" && secret = "") {
-            errors.Push("[" name "] has no Text or Secret - skipped")
+        if (valueCount = 0) {
+            errors.Push("[" name "] has no Text, Action, or Secret - skipped")
+            continue
+        }
+        if (action != "" && ActionRuntime = "") {
+            errors.Push("[" name "] Action requires AutoHotkey v2, which was not "
+                . "detected - skipped")
             continue
         }
 
@@ -136,16 +145,18 @@ LoadSnippets(file) {
             if (win = "")
                 warnings.Push("[" name "] is a secret with no Window= restriction. "
                     . "It can be typed into any window.")
-        } else if (login.User != "" || login.Submit) {
+        } else if (secret = "" && (login.User != "" || login.Submit)) {
             warnings.Push("[" name "] Username= and Submit= only work with "
-                . "secrets - ignored for this plain snippet.")
+                . "secrets - ignored for this snippet.")
         }
 
         snippets.Push({
             Name:       name,
             Hotkey:     hk,
             Hotstring:  hs,
-            Text:       (secret = "") ? Unescape(text) : "",
+            Text:       (secret = "" && action = "") ? Unescape(text) : "",
+            IsAction:   (action != ""),
+            Action:     (action != "") ? Unescape(action) : "",
             IsSecret:   (secret != ""),
             Secret:     secret,
             Window:     win,
@@ -166,8 +177,8 @@ IsSyncedFolder(path) {
 
 ; ---------------------------------------------------------------------
 ;  Write (or update) a plain snippet. escapedText uses \n \t \\ (see
-;  EscapeText). Removes any Secret= line, so switching a secret to plain
-;  leaves no encrypted value behind. Enabled / AllowRisky are kept.
+;  EscapeText). Removes other value types and secret-only settings.
+;  Enabled / AllowRisky are kept.
 ; ---------------------------------------------------------------------
 SavePlainSnippet(file, name, hk, hs, win, escapedText) {
     IniWrite(escapedText, file, name, "Text")
@@ -178,7 +189,26 @@ SavePlainSnippet(file, name, hk, hs, win, escapedText) {
             try IniDelete(file, name, key)
     }
     try IniDelete(file, name, "Secret")
+    try IniDelete(file, name, "Action")
     for key in ["Username", "Separator", "Submit", "Delay"]    ; secrets only
+        try IniDelete(file, name, key)
+}
+
+; ---------------------------------------------------------------------
+;  Write or update an action snippet. Action source is plain text and runs
+;  only when an AutoHotkey v2 runtime is available.
+; ---------------------------------------------------------------------
+SaveActionSnippet(file, name, hk, hs, win, escapedAction) {
+    IniWrite(escapedAction, file, name, "Action")
+    for key, val in Map("Hotkey", hk, "Hotstring", hs, "Window", win) {
+        if (val != "")
+            IniWrite(val, file, name, key)
+        else
+            try IniDelete(file, name, key)
+    }
+    try IniDelete(file, name, "Text")
+    try IniDelete(file, name, "Secret")
+    for key in ["Username", "Separator", "Submit", "Delay"]
         try IniDelete(file, name, key)
 }
 
@@ -199,6 +229,7 @@ SaveSecretSnippet(file, name, hk, hs, win, encrypted, login := 0) {
             try IniDelete(file, name, key)
     }
     try IniDelete(file, name, "Text")   ; a secret never also has plain text
+    try IniDelete(file, name, "Action")
 
     ; --- login sequence: only keys that differ from the defaults ---
     user := IsObject(login) ? login.User : ""
@@ -225,7 +256,7 @@ ParseDelay(v) {
     return IsInteger(v) ? Min(Max(Integer(v), 0), 2000) : 150
 }
 
-; \n = Enter, \t = Tab, \\ = a literal backslash (plain Text= only;
+; \n = Enter, \t = Tab, \\ = a literal backslash (Text= and Action=;
 ; secrets are typed exactly as entered)
 Unescape(s) {
     s := StrReplace(s, "\\", Chr(1))
@@ -253,6 +284,7 @@ DefaultConfigText() {
 ;                  Full guide: docs\hotkey-notation.md in the repo
 ;    Hotstring=  abbreviation replaced as you type, for example ;em
 ;    Text=       what gets typed. \n = Enter, \t = Tab, \\ = backslash
+;    Action=     AutoHotkey v2 code to run when the trigger fires
 ;    Secret=     an encrypted value (dpapi1:...). Never type this by hand -
 ;                  use Add / edit snippet from the tray menu.
 ;    Window=     optional - only active while this window is in front.
@@ -266,7 +298,7 @@ DefaultConfigText() {
 ;    Delay=      milliseconds between those steps (default 150)
 ;    Enabled=    1 or 0 (default 1)
 ;
-;  A snippet needs a Hotkey, a Hotstring, or both, and Text or Secret.
+;  A snippet needs a Hotkey, a Hotstring, or both, and Text, Action, or Secret.
 ;
 ;  IMPORTANT: Text= values are plain text. Passwords, API keys and
 ;  similar values belong in Secret= entries, created from the tray menu.
