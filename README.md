@@ -195,8 +195,9 @@ AutoHotkey-Typer is my own design, built with AI as an assistant.
   design, the flow and the logic.
 - **What AI did:** Claude is my main tool: several of its models, Claude Code,
   and the Claude app set up with my own preferences and skills. AI wrote the
-  bulk of the code under my direction. Gemini, ChatGPT, Kiro and Perplexity
-  have a smaller role, for research and cross-checks.
+  bulk of the code under my direction. I also use Copilot in VS Code, switching
+  models to suit the task. Gemini, ChatGPT, Kiro and Perplexity have a smaller
+  role, for research and cross-checks.
 - **How it was checked:** I review the code for correctness and have AI change
   it when I want a different pattern or approach. I use the app, and the
   scripts it grew from, 20 to 30 times a day. The [changelog](CHANGELOG.md)
